@@ -9,7 +9,7 @@ set -e
 set -u
 
 # Run the Python script to generate timestamps.txt
-python $HOME/bin/trick_skel/_tl_extract_timestamps.py $1
+python3 $HOME/src/aurora-overlay/_tl_extract_timestamps.py $1
 
 # Use ffmpeg to create the video with overlays
 #ffmpeg -y -f concat -safe 0 -i timestamps.txt -vf "drawtext=text='%{eif\:mod(n\,60)\:d\:02d}':x=10:y=10:fontsize=24:fontcolor=white" -c:v libx264 output.mp4 # produces 1fps # this seems to work for ten frames but not 100; it errors out
