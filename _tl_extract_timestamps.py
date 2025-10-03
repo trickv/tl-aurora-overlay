@@ -127,25 +127,27 @@ def get_kp_for_timestamp(photo_datetime, kp_data):
 def get_timestamp(filepath):
     img = Image.open(filepath)
     exif_data = img._getexif()
-    data = ""
     datetime_original = None
+    exposure_time = None
+    fnumber = None
+    focal_length = None
+    iso = None
 
     if exif_data:
         for tag, value in exif_data.items():
             tag_name = TAGS.get(tag)
             if tag_name == 'DateTimeOriginal':
                 datetime_original = value
-                data += str(value)
-                data += ", "
-            elif tag_name in ('ExposureTime', 'FNumber', 'ApertureValue', 'FocalLength'):
-                data += str(value)
-                data += ", "
+            elif tag_name == 'ExposureTime':
+                exposure_time = value
+            elif tag_name == 'FNumber':
+                fnumber = value
+            elif tag_name == 'FocalLength':
+                focal_length = value
+            elif tag_name == 'ISOSpeedRatings':
+                iso = value
 
-    if len(data) > 0:
-        return data, datetime_original
-
-    # Fallback to filename format
-    return os.path.splitext(os.path.basename(filepath))[0].split('_')[-1], None
+    return datetime_original, exposure_time, fnumber, focal_length, iso
 
 def main(image_folder, output_file):
     i  = 0
@@ -162,24 +164,41 @@ def main(image_folder, output_file):
                 sys.exit(0)
             if filename.endswith('.JPG'):
                 filepath = os.path.join(image_folder, filename)
-                timestamp, datetime_original = get_timestamp(filepath)
+                datetime_original, exposure_time, fnumber, focal_length, iso = get_timestamp(filepath)
 
                 # Get Kp value for this photo
                 kp = get_kp_for_timestamp(datetime_original, kp_data) if datetime_original else "N/A"
 
-                # Add Kp to the overlay text
-                overlay_text = timestamp + f"Kp: {kp}"
-                # Format: Keep colons in time, remove all separators from date
-                # Example: "2025:10:01 21:41:08" -> "20251001 21\:41\:08"
-                overlay_text = overlay_text.replace(":", "_")  # First replace all colons with underscores
-                # Now restore colons in the time portion (HH_MM_SS -> HH:MM:SS)
-                # The time is always after the first space
-                parts = overlay_text.split(" ", 1)
-                if len(parts) == 2:
-                    date_part = parts[0].replace("_", "")  # Remove all underscores from date
-                    time_part = parts[1].split(",")[0].replace("_", "\\:")  # Restore colons in time (escaped for ffmpeg)
-                    remaining = parts[1].split(",", 1)[1] if "," in parts[1] else ""
-                    overlay_text = f"{date_part} {time_part},{remaining}"
+                # Format timestamp: "2025:10:01 21:41:08" -> "20251001 21\:41\:08"
+                if datetime_original:
+                    dt_parts = datetime_original.split()
+                    if len(dt_parts) == 2:
+                        date_clean = dt_parts[0].replace(":", "")
+                        time_escaped = dt_parts[1].replace(":", "\\:")
+                        timestamp_str = f"{date_clean} {time_escaped}"
+                    else:
+                        timestamp_str = datetime_original.replace(":", "\\:")
+                else:
+                    timestamp_str = "Unknown"
+
+                # Line 1: Timestamp and Kp
+                line1 = f"{timestamp_str}  Kp\\: {kp}"
+
+                # Line 2: Camera settings (abbreviated)
+                settings = []
+                if exposure_time:
+                    settings.append(f"{exposure_time}s")
+                if fnumber:
+                    settings.append(f"f/{fnumber}")
+                if focal_length:
+                    settings.append(f"{focal_length}mm")
+                if iso:
+                    settings.append(f"ISO{iso}")
+
+                line2 = "  ".join(settings) if settings else ""
+
+                # Combine both lines
+                overlay_text = f"{line1}|{line2}"
 
                 f.write(f"file '{filepath}'\n")
                 f.write(f"duration 0.033333333\n")  # 1/30 second per image

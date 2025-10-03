@@ -32,9 +32,18 @@ for ((i=1; i<=num_frames; i++)); do
     if [ $i -gt 1 ]; then
         ffmpeg_vf_command+=","
     fi
-    timestamp=$(sed -n "${i}p" overlays.txt)
+    overlay_line=$(sed -n "${i}p" overlays.txt)
+    # Split on pipe: line1 has timestamp+Kp, line2 has camera settings
+    line1=$(echo "$overlay_line" | cut -d'|' -f1)
+    line2=$(echo "$overlay_line" | cut -d'|' -f2)
+
     # FIXME: is there a way to set position,size,color to persist across these entries? the length of this string hits a max in ffmpeg around 1200-1300 pictures
-    ffmpeg_vf_command+="drawtext=text='${timestamp}':x=10:y=10:fontsize=100:fontcolor=yellow:enable='between(n,${i},${i})'"
+    # Line 1: timestamp and Kp at fontsize 100
+    ffmpeg_vf_command+="drawtext=text='${line1}':x=10:y=10:fontsize=100:fontcolor=yellow:enable='between(n,${i},${i})'"
+    # Line 2: camera settings at fontsize 80 (20% smaller), positioned below line 1
+    if [ ! -z "$line2" ]; then
+        ffmpeg_vf_command+=",drawtext=text='${line2}':x=10:y=120:fontsize=80:fontcolor=yellow:enable='between(n,${i},${i})'"
+    fi
 done
 
 mkdir -p output
