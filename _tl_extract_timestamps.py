@@ -169,7 +169,17 @@ def main(image_folder, output_file):
 
                 # Add Kp to the overlay text
                 overlay_text = timestamp + f"Kp: {kp}"
-                overlay_text = overlay_text.replace(":", "_")
+                # Format: Keep colons in time, remove all separators from date
+                # Example: "2025:10:01 21:41:08" -> "20251001 21\:41\:08"
+                overlay_text = overlay_text.replace(":", "_")  # First replace all colons with underscores
+                # Now restore colons in the time portion (HH_MM_SS -> HH:MM:SS)
+                # The time is always after the first space
+                parts = overlay_text.split(" ", 1)
+                if len(parts) == 2:
+                    date_part = parts[0].replace("_", "")  # Remove all underscores from date
+                    time_part = parts[1].split(",")[0].replace("_", "\\:")  # Restore colons in time (escaped for ffmpeg)
+                    remaining = parts[1].split(",", 1)[1] if "," in parts[1] else ""
+                    overlay_text = f"{date_part} {time_part},{remaining}"
 
                 f.write(f"file '{filepath}'\n")
                 f.write(f"duration 0.033333333\n")  # 1/30 second per image
