@@ -48,7 +48,7 @@ def fetch_kp_data():
                 continue
 
             parts = line.split()
-            if len(parts) >= 23:  # Need at least date + indices
+            if len(parts) >= 30:  # Need at least date + all indices
                 try:
                     year = int(parts[0])
                     month = int(parts[1])
@@ -56,15 +56,15 @@ def fetch_kp_data():
 
                     # Planetary Kp indices are in the last 8 columns
                     # Format: YYYY MM DD [middle lat A + 8 K] [high lat A + 9 K] [planetary A + 8 Kp]
-                    kp_values = parts[15:23]  # Extract the 8 planetary Kp values
+                    kp_values = parts[22:30]  # Extract the 8 planetary Kp values (indices 22-29)
 
                     # Each Kp value corresponds to a 3-hour window
                     for i, kp_str in enumerate(kp_values):
                         if kp_str == '-1':
                             continue  # Skip missing data
 
-                        # Convert Kp (stored as integer 0-90) to actual Kp (0.0-9.0)
-                        kp = int(kp_str) / 10.0
+                        # Kp values are already in decimal format (e.g., "5.33")
+                        kp = float(kp_str)
 
                         # Calculate the hour for this 3-hour window
                         hour = i * 3
